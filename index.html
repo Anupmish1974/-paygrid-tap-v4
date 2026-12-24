@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PayGrid Tap v5 — Smart Pay-Per-Use IoT Payment System</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="qr.js"></script>
+  <script src="firmware-twin.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-badge">⚡</div>
+      <div>
+        <h1>PayGrid Tap <span class="ver-tag">v5.0</span></h1>
+        <p class="subtitle">Smart Payments &amp; Transaction Management • Baloon National Hackathon 2.0 (Round 2)</p>
+      </div>
+    </div>
+    <div class="voice-controls">
+      <button id="autoDemoBtn" class="btn-demo" type="button" title="Run full payment, OTP, relay unlock, and telemetry automatically">
+        ⚡ 1-Click Auto Demo
+      </button>
+      <button id="voiceAssistBtn" class="btn-voice" type="button" title="Say: demo, stop, refund, or export CSV">
+        🎙️ Voice Command
+      </button>
+      <button id="voiceToggleBtn" class="btn-voice-toggle" type="button" title="Toggle spoken AI voice alerts">
+        🔊 Voice Alert: ON
+      </button>
+      <div id="netBadge" class="net-pill online" title="Browser network & Fail-Safe queue status">
+        ONLINE • Queue: 0
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabbar">
+    <button class="tab-btn active" data-tab="customerTab">👤 Customer Kiosk (QR + OTP + Relay)</button>
+    <button class="tab-btn" data-tab="telemetryTab">📊 Live Telemetry &amp; Auto Cut-off</button>
+    <button class="tab-btn" data-tab="adminTab">🛠️ Owner / Admin Dashboard</button>
+    <button class="tab-btn" data-tab="wokwiTab">🔌 Wokwi ESP32 Simulation</button>
+  </nav>
+
+  <div class="voice-banner" id="voiceBanner" aria-live="polite">
+    Tip for Judges (everything here is a simulation, no real payment): Click "⚡ 1-Click Auto Demo" to run Payment → OTP Unlock → Relay ON → Telemetry automatically. Fail-Safe Offline Queue is active.
+  </div>
+
+  <main class="container">
+    <!-- TAB 1: CUSTOMER KIOSK -->
+    <div id="customerTab" class="tab-panel active">
+      <div class="grid-2">
+        <section class="panel">
+          <h2>1. Select Shared Device</h2>
+          <p class="muted">Choose a physical appliance converted into a pay-per-use smart endpoint.</p>
+          <div class="device-grid" id="deviceGrid"></div>
+
+          <hr class="divider" />
+
+          <h2>2. Choose Tariff Slab (Time / Unit)</h2>
+          <div class="tariff-row" id="tariffRow"></div>
+
+          <div class="summary-box">
+            <div>
+              <span class="label">Selected Device</span>
+              <strong id="selectedDeviceName">—</strong>
+            </div>
+            <div>
+              <span class="label">Rate Plan</span>
+              <strong id="selectedPlanLabel">—</strong>
+            </div>
+            <div>
+              <span class="label">Amount Payable</span>
+              <strong class="price" id="selectedAmount">₹0</strong>
+            </div>
+          </div>
+
+          <div class="qr-card">
+            <div class="qr-left">
+              <div id="qrcode" class="qr-box" aria-label="Dynamic UPI QR Code"></div>
+              <span class="qr-caption">Scan via UPI App (Demo)</span>
+            </div>
+            <div class="qr-right">
+              <p class="qr-title">Dynamic UPI QR Checkout</p>
+              <p class="muted" id="upiStringPreview">upi://pay?pa=paygrid@demo&amp;am=10</p>
+              <button id="payBtn" class="btn-primary">
+                Confirm Test Payment &amp; Generate OTP
+              </button>
+              <p class="note">*Test gateway simulation (Razorpay/UPI compatible flow). No real money is charged.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>3. Secure Device Unlock (4-Digit OTP / Cached Fail-Safe)</h2>
+          <div class="otp-box" id="otpBox">
+            <div class="otp-row">
+              <div>
+                <span class="label">Issued OTP</span>
+                <strong class="otp-code" id="issuedOtpDisplay">----</strong>
+              </div>
+              <div>
+                <span class="label">Session Token (demo)</span>
+                <code class="token-chip" id="signedTokenDisplay">Not issued</code>
+              </div>
+            </div>
+            <div class="otp-verify-row">
+              <input type="text" id="otpInput" maxlength="4" placeholder="Enter 4-digit OTP" />
+              <button id="verifyOtpBtn" class="btn-success" disabled>Unlock Relay</button>
+            </div>
+            <p class="note" id="otpStatusNote">Complete test payment to receive a one-time unlock OTP (cached locally for offline unlock).</p>
+          </div>
+
+          <hr class="divider" />
+
+          <h2>4. Live Virtual IoT Relay Controller</h2>
+          <div class="relay-card" id="relayCard">
+            <div class="relay-header">
+              <span class="status-dot off" id="statusDot"></span>
+              <span id="relayStatusText">IDLE — Relay Disconnected</span>
+            </div>
+            <div class="timer-display" id="timerDisplay">00:00</div>
+            <div class="progress-wrap">
+              <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div class="relay-meta">
+              <span>Txn ID: <strong id="activeTxnId">—</strong></span>
+              <span>Balance Left: <strong id="activeBalance">₹0.00</strong></span>
+            </div>
+            <div class="relay-actions">
+              <button id="stopBtn" class="btn-danger" disabled>Stop Early &amp; Auto-Refund</button>
+              <button id="powerCutBtn" class="btn-warning" disabled>Simulate Power Cut</button>
+              <button id="receiptBtn" class="btn-secondary" disabled>View Last Receipt</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- TAB 2: LIVE TELEMETRY -->
+    <div id="telemetryTab" class="tab-panel">
+      <section class="panel full-width">
+        <div class="ledger-header">
+          <div>
+            <h2>Live Telemetry &amp; Auto Cut-off Monitor</h2>
+            <p class="muted">Real-time simulated voltage (V), current (A), active power (W), and remaining balance.</p>
+          </div>
+          <span class="badge active" id="telemetryStateBadge">RELAY OFF</span>
+        </div>
+
+        <div class="kpi-grid four-col">
+          <div class="kpi-card">
+            <span class="kpi-label">Voltage</span>
+            <strong class="kpi-value" id="telVoltage">0.0 V</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Current</span>
+            <strong class="kpi-value" id="telCurrent">0.00 A</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Power</span>
+            <strong class="kpi-value" id="telPower">0 W</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Remaining Balance</span>
+            <strong class="kpi-value" id="telBalance">₹0.00</strong>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="telemetryChart" aria-label="Live power and current chart"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 3: OWNER / ADMIN DASHBOARD -->
+    <div id="adminTab" class="tab-panel">
+      <section class="panel full-width">
+        <div class="ledger-header">
+          <div>
+            <h2>Owner / Admin Dashboard &amp; Fail-Safe Sync Queue</h2>
+            <p class="muted">Fleet online/offline status, total revenue, auto-refunds, offline queue sync, and CSV export.</p>
+          </div>
+          <div class="ledger-buttons">
+            <button id="syncQueueBtn" class="btn-success">Sync Offline Queue</button>
+            <button id="exportCsvBtn" class="btn-secondary">Export CSV</button>
+            <button id="clearLedgerBtn" class="btn-ghost">Reset Demo Data</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Revenue (Net)</span>
+            <strong class="kpi-value" id="kpiRevenue">₹0.00</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Total Transactions</span>
+            <strong class="kpi-value" id="kpiTxns">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Auto-Refunds Issued</span>
+            <strong class="kpi-value" id="kpiRefunds">₹0.00</strong>
+          </div>
+        </div>
+
+        <h3 class="sub-heading">Device Fleet Status</h3>
+        <div class="device-status-grid" id="adminDeviceGrid"></div>
+
+        <h3 class="sub-heading">Transaction &amp; Settlement Ledger</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Txn ID</th>
+                <th>Timestamp</th>
+                <th>Device</th>
+                <th>Plan</th>
+                <th>Paid (₹)</th>
+                <th>Refund (₹)</th>
+                <th>Net (₹)</th>
+                <th>Delivery</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 4: WOKWI ESP32 SIMULATION -->
+    <div id="wokwiTab" class="tab-panel">
+      <section class="panel full-width">
+        <h2>Wokwi ESP32 + Relay + LED + OLED Bridge</h2>
+        <p class="muted">
+          Connect this dashboard to an HTTP bridge that forwards commands to your ESP32/Wokwi serial interface. The MQTT topic below is metadata only; this ZIP does not include an MQTT client or broker.
+          Offline commands are queued locally. They are delivered only after a working HTTP webhook is configured and sync succeeds.
+        </p>
+
+        <div class="bridge-grid">
+          <div class="bridge-card">
+            <h3>Bridge Settings (Mock / HTTP Webhook + Offline Queue)</h3>
+            <label class="field-label">HTTP Bridge Webhook URL (optional HTTP POST)</label>
+            <input type="text" id="webhookUrlInput" placeholder="https://your-wokwi-or-proxy-endpoint/relay" />
+            <label class="field-label">Device Routing Topic (metadata)</label>
+            <input type="text" id="mqttTopicInput" value="paygrid/tap/esp32/EV-01" />
+            <div class="relay-actions" style="margin-top:10px;">
+              <button id="testRelayOnBtn" class="btn-success">Send Test OTP + UNLOCK (10 s)</button>
+              <button id="testRelayOffBtn" class="btn-danger">Send Test RELAY_OFF</button>
+            </div>
+            <p class="note" id="bridgeLog">Bridge Status: Mock IoT Bridge active (Fail-Safe Queue ready).</p>
+          </div>
+
+          <div class="bridge-card">
+            <h3>Wokwi / Bridge files in this project</h3>
+            <ul class="file-list">
+              <li><code>sketch.ino</code> — ESP32 Arduino sketch (Relay GPIO 26, LED GPIO 2, OLED SSD1306, Cached OTP Fail-Safe)</li>
+              <li><code>diagram.json</code> — Wokwi wiring diagram (ESP32 + Relay Module + LED + OLED)</li>
+              <li><code>bridge-server.js</code> — optional zero-dependency HTTP bridge (run with <code>node bridge-server.js</code>, then use <code>http://localhost:8787/relay</code>)</li>
+              <li><code>libraries.txt</code> — Required Wokwi libraries (Adafruit SSD1306, Adafruit GFX)</li>
+            </ul>
+            <p class="note">
+              Tip: Open <a href="https://wokwi.com/projects/new/esp32" target="_blank" rel="noopener">wokwi.com/projects/new/esp32</a>,
+              paste <code>sketch.ino</code> and <code>diagram.json</code>, and copy your Wokwi project URL into <code>README.md</code>.
+            </p>
+          </div>
+        </div>
+        <div class="bridge-card" style="margin-top:14px;">
+          <h3>Virtual ESP32 Serial Console</h3>
+          <p class="note">Browser emulation of the same command protocol as <code>sketch.ino</code> (<code>OTP:</code>, <code>UNLOCK:</code>, <code>RELAY_OFF</code>). Wrong or missing OTPs are rejected, exactly like the firmware. This is an emulation for the demo, not the real firmware.</p>
+          <pre id="serialLog" class="serial-log" aria-live="polite">Waiting for commands…</pre>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Receipt Modal -->
+  <div class="modal-backdrop hidden" id="receiptModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Digital Payment Receipt</h3>
+        <button id="closeModalBtn" class="close-btn">&times;</button>
+      </div>
+      <div id="receiptContent" class="receipt-body"></div>
+      <div class="modal-foot">
+        <button id="printReceiptBtn" class="btn-primary">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>
+      <strong>Disclosure:</strong> PayGrid Tap v5 uses a Wokwi ESP32 simulation / Mock IoT Bridge with Fail-Safe Offline Queue,
+      simulated UPI/Razorpay test checkout, and browser Web Speech API. Built by Anoop Mishra for Baloon National Hackathon 2.0.
+    </p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

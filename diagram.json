@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "author": "Anoop Mishra - PayGrid Tap",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "relay1", "top": 20, "left": 180, "attrs": {} },
+    { "type": "wokwi-led", "id": "led1", "top": 120, "left": 200, "attrs": { "color": "green" } },
+    { "type": "board-ssd1306", "id": "oled1", "top": -110, "left": 140, "attrs": { "i2cAddress": "0x3c" } }
+  ],
+  "connections": [
+    [ "esp:26", "relay1:IN", "green", [] ],
+    [ "esp:3V3", "relay1:VCC", "red", [] ],
+    [ "esp:GND.1", "relay1:GND", "black", [] ],
+    [ "esp:2", "led1:A", "green", [] ],
+    [ "esp:GND.2", "led1:C", "black", [] ],
+    [ "esp:21", "oled1:SDA", "blue", [] ],
+    [ "esp:22", "oled1:SCL", "yellow", [] ],
+    [ "esp:3V3", "oled1:VCC", "red", [] ],
+    [ "esp:GND.1", "oled1:GND", "black", [] ]
+  ],
+  "dependencies": {}
+}
