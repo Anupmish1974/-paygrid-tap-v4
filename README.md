@@ -1,4 +1,4 @@
-# PayGrid Tap — Scan. Pay. Use.
+
 
 **Baloon National Hackathon 2.0 · Round 2 submission**
 **Participant:** Anoop Mishra (individual)
@@ -54,43 +54,8 @@ sketch.ino + diagram.json + libraries.txt = ESP32 firmware and wiring for Wokwi
 | File | Purpose |
 |---|---|
 | `index.html`, `app.js`, `styles.css` | The web app (vanilla JS, no build step) |
-| `qr.js` | Offline QR generator (see THIRD_PARTY_NOTICES.md) |
-| `firmware-twin.js` | JavaScript twin of the firmware command logic |
-| `bridge-server.js` | Optional zero-dependency Node HTTP bridge |
-| `sketch.ino`, `diagram.json`, `libraries.txt` | Wokwi ESP32 project files |
-| `LICENSE-qrcode-terminal.txt` | License text of the QR library |
-| `THIRD_PARTY_NOTICES.md` | Attribution and disclosure |
-| `DEMO_SCRIPT.md` | Script for the Round 3 live demo |
-
-## How to run
-
-**Web app (no install, no internet needed):** open `index.html` in a browser, or host the folder on any static host (GitHub Pages works).
-
-**With the bridge (optional, needs Node 18+):**
-```
-node bridge-server.js
-```
-Then in the app open the *Wokwi / Bridge* tab, paste `http://localhost:8787/relay` as the webhook URL and run a session. The ledger will show **DELIVERED**. Events are written to `bridge-events.jsonl`.
-
-**Wokwi:**
-1. Create a new ESP32 project on wokwi.com.
-2. Replace the contents of `sketch.ino`, `diagram.json` and `libraries.txt` with the files in this folder.
-3. Start the simulation. In the serial monitor type `OTP:1234`, press Enter, then `UNLOCK:1234:15`. The relay turns ON for 15 seconds. `RELAY_OFF` cuts it early. A wrong OTP replies `OTP_REJECTED`.
-
-## What was tested
-
-Automated browser test (headless Chromium, mobile 390×844 and desktop 1280×800), 30 of 30 checks passed. It covers: no sideways scrolling, the QR decoding back to the exact payment link, wrong OTP rejected, correct OTP unlocks, auto cut-off, pro-rata refund (checked numerically), reload mid-session marked INTERRUPTED, cached OTP surviving a reload, offline unlock with queue, queue syncing after reconnect, bridge delivery, and no console errors.
-
-## Honest limits (simulated / not implemented)
-
-- **Payment is a demo.** The QR carries a demo UPI link (`paygrid@demo`). No real money moves and there is no Razorpay/UPI gateway or server-side payment verification. A real version needs a payment gateway webhook before an OTP is issued.
-- **The session token is not a cryptographic signature.** It is labelled "Session Token (demo)".
-- **Hardware is simulated.** The firmware is written for ESP32 and meant for Wokwi. It has not been run on physical hardware by me. The in-browser console is an emulation of the command protocol, not the real firmware.
+| `qr.js` protocol, not the real firmware.
 - **No MQTT.** The topic field is only metadata. Transport is HTTP via the bridge.
-- **Telemetry is simulated data**, not from a real sensor.
-- Voice commands depend on browser support for the Web Speech API.
-
-## Disclosures
-
+- **Telemetry is simulated data**, not from a real 
 - Open-source components: see `THIRD_PARTY_NOTICES.md`.
-- Written by Anoop Mishra for this hackathon. AI assistance (Claude by Anthropic) was used for code review, bug fixes and documentation. The participant can explain the implementation.
+- Written by Anoop Mishra for this hackathon. AI assistance (Claude by Anthropic) was used for code review, bug fixes and documentation. The participant can
