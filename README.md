@@ -86,4 +86,4 @@ Automated browser test (headless Chromium, mobile 390x844 and desktop 1280x800),
 ## Disclosures
 
 - Open-source components: see THIRD_PARTY_NOTICES.md.
-- Written by Anoop Mishra for this hackathon. AI assistance (Claude by Anthropic) was used for code review, bug fixes and documentation. The participant can explain the implementation.
+- Developed by participant Aashi Mishra, with guidance and development support from Anoop Mishra. AI assistance (Claude  by Anthropic) was used for code review, bug fixes and documentation. The participant understands the project and can explain its functionality, architecture and implementation.
